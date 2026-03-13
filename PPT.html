@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Bus Signal System — Full Pitch</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,400&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg:#060d1a;
+  --surface:#0d1a2e;
+  --card:#112035;
+  --border:#1e3050;
+  --teal:#0fbcb0;
+  --teal2:rgba(15,188,176,0.1);
+  --amber:#f59e0b;
+  --green:#22c55e;
+  --green2:rgba(34,197,94,0.12);
+  --red:#ef4444;
+  --white:#eef6ff;
+  --muted:#4a6a88;
+  --text:#c8dff0;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:'DM Sans',sans-serif;}
+
+#cur{position:fixed;width:8px;height:8px;border-radius:50%;background:var(--teal);pointer-events:none;z-index:9999;transform:translate(-50%,-50%);mix-blend-mode:screen;}
+
+/* ── DECK ── */
+.deck{width:100vw;height:100vh;position:relative;}
+.slide{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .5s cubic-bezier(.4,0,.2,1);background:var(--bg);overflow:hidden;display:flex;flex-direction:column;}
+.slide.active{opacity:1;pointer-events:all;}
+
+/* ── SHARED NAV ── */
+.sw-nav{height:46px;background:rgba(6,13,26,.96);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 1.4rem;gap:.45rem;flex-shrink:0;z-index:10;}
+.sw-brand{font-family:'Syne',sans-serif;font-weight:800;font-size:.92rem;color:var(--teal);margin-right:auto;letter-spacing:-.02em;}
+.sw-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);animation:pdot 2s infinite;margin-right:.2rem;}
+@keyframes pdot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+.sw-pill{padding:.28rem .72rem;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:.68rem;cursor:default;font-family:'DM Sans',sans-serif;}
+.sw-pill.on{background:var(--teal);border-color:var(--teal);color:#000;font-weight:600;}
+
+/* ── CONTROLS ── */
+.ctrl-bar{position:fixed;bottom:1.2rem;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.65rem;z-index:200;background:rgba(6,13,26,.9);backdrop-filter:blur(12px);border:1px solid var(--border);border-radius:40px;padding:.38rem .85rem;}
+.cb{width:30px;height:30px;border-radius:50%;border:1px solid var(--border);background:transparent;color:var(--white);font-size:.9rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;}
+.cb:hover{border-color:var(--teal);color:var(--teal);}
+.dots{display:flex;gap:.4rem;align-items:center;}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--muted);cursor:pointer;transition:all .3s;}
+.dot.on{background:var(--teal);width:16px;border-radius:3px;}
+.ctr{font-size:.68rem;color:var(--muted);min-width:28px;text-align:center;}
+.kh{font-size:.6rem;color:var(--muted);}
+
+/* ── TYPOGRAPHY UTILS ── */
+.sl-label{font-size:.62rem;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:.6rem;}
+.sl-title{font-family:'Syne',sans-serif;font-weight:800;color:var(--white);line-height:1.08;}
+.sl-sub{color:var(--muted);line-height:1.62;}
+.body-pad{padding:3.2% 5.5%;}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem;flex:1;}
+.three-col{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;}
+
+/* ── CARD BASE ── */
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;}
+.card.tl{border-color:var(--teal);background:var(--teal2);}
+.card.gn{border-color:var(--green);background:var(--green2);}
+.card-p{padding:.85rem 1rem;}
+
+/* ── ANIMATIONS ── */
+@keyframes fu{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes glow-t{0%,100%{box-shadow:0 0 22px rgba(15,188,176,.18)}50%{box-shadow:0 0 38px rgba(15,188,176,.4)}}
+@keyframes glow-g{0%,100%{box-shadow:0 0 22px rgba(34,197,94,.25)}50%{box-shadow:0 0 42px rgba(34,197,94,.5)}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes bgo{0%{left:-52px}100%{left:108%}}
+@keyframes lp{0%,100%{box-shadow:0 0 8px rgba(34,197,94,.3)}50%{box-shadow:0 0 18px rgba(34,197,94,.55)}}
+
+/* ══════════════════════════════════════
+   SLIDE 1 — TITLE
+══════════════════════════════════════ */
+.s1-body{flex:1;display:flex;}
+.s1-left{width:54%;padding:3.5% 5%;display:flex;flex-direction:column;justify-content:center;}
+.s1-right{width:46%;display:flex;align-items:center;justify-content:center;position:relative;}
+.grid-bg{position:absolute;inset:0;background-image:linear-gradient(rgba(15,188,176,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(15,188,176,.04) 1px,transparent 1px);background-size:38px 38px;}
+.eyebrow{font-size:.64rem;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);margin-bottom:.9rem;animation:fu .5s .1s both;}
+.s1-h1{font-family:'Syne',sans-serif;font-size:clamp(2rem,5vw,4.2rem);font-weight:800;color:var(--white);line-height:1.0;margin-bottom:1.1rem;animation:fu .5s .25s both;}
+.s1-h1 span{color:var(--teal);}
+.s1-sub{font-size:.84rem;color:var(--muted);line-height:1.65;margin-bottom:1.6rem;animation:fu .5s .4s both;max-width:400px;}
+.tag-row{display:flex;gap:.45rem;flex-wrap:wrap;animation:fu .5s .55s both;}
+.tag{padding:.26rem .7rem;border-radius:14px;font-size:.66rem;border:1px solid var(--border);color:var(--muted);}
+.tag.hl{border-color:var(--teal);color:var(--teal);background:var(--teal2);}
+.tag.am{border-color:var(--amber);color:var(--amber);background:rgba(245,158,11,.08);}
+.tag.gn{border-color:var(--green);color:var(--green);background:var(--green2);}
+
+/* 3-screen stack */
+.screen-stack{position:relative;z-index:2;width:260px;height:300px;animation:fu .6s .3s both;}
+.scr{position:absolute;background:var(--surface);border:1.5px solid var(--border);border-radius:16px;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,.5);}
+.scr.back{width:180px;height:240px;top:30px;right:0;opacity:.5;transform:rotate(6deg);}
+.scr.mid{width:190px;height:250px;top:15px;left:20px;opacity:.7;transform:rotate(-3deg);}
+.scr.front{width:200px;height:260px;top:0;left:0;z-index:3;}
+.scr-nav{height:22px;background:rgba(6,13,26,.9);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 8px;gap:3px;}
+.scr-brand{font-family:'Syne',sans-serif;font-size:.45rem;font-weight:800;color:var(--teal);}
+.scr-body{padding:10px 8px;}
+.scr-badge{font-size:.4rem;letter-spacing:.06em;color:var(--muted);text-align:center;margin-bottom:5px;text-transform:uppercase;}
+.scr-stop{font-size:.42rem;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:3px 6px;display:flex;align-items:center;gap:3px;justify-content:center;margin-bottom:8px;color:var(--muted);}
+.scr-stop span{color:var(--teal);font-weight:600;}
+.scr-btn{width:70px;height:70px;border-radius:50%;margin:0 auto 8px;background:var(--card);border:2px solid var(--teal);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 0 18px rgba(15,188,176,.2);animation:glow-t 2.5s infinite;}
+.scr-btn-ic{font-size:1.1rem;}
+.scr-btn-lb{font-size:.3rem;color:var(--white);font-weight:700;letter-spacing:.05em;}
+.scr-status{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:4px 6px;text-align:center;}
+.scr-sl{font-size:.38rem;color:var(--muted);}
+.scr-sv{font-size:.42rem;color:var(--white);font-weight:500;margin-top:1px;}
+
+/* ══════════════════════════════════════
+   SLIDE 2 — THE PROBLEM
+══════════════════════════════════════ */
+.road-scene{flex:1;display:flex;flex-direction:column;justify-content:center;position:relative;margin:0 -.5rem;}
+.rb{position:relative;display:flex;align-items:center;}
+.rb.hw{height:54px;background:#0c1b2e;border-top:1px solid var(--border);border-bottom:1px solid var(--border);}
+.rb.sr{height:42px;background:#081525;border-top:1px dashed var(--border);border-bottom:1px dashed var(--border);}
+.rb-lbl{font-size:.56rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:0 .8rem;white-space:nowrap;}
+.dashes{position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:repeating-linear-gradient(90deg,var(--amber) 0 18px,transparent 18px 40px);opacity:.3;}
+.bus-anim{position:absolute;font-size:1.5rem;bottom:5px;animation:bgo 5s linear infinite;}
+.skip-lbl{position:absolute;right:6%;bottom:3px;font-size:.58rem;color:var(--red);}
+.road-gap{height:32px;position:relative;}
+.conn{position:absolute;left:58%;top:0;bottom:0;width:2px;background:repeating-linear-gradient(to bottom,var(--border) 0 5px,transparent 5px 10px);}
+.stop-el{position:absolute;left:58%;top:-44px;display:flex;flex-direction:column;align-items:center;}
+.stop-flag{background:var(--amber);color:#000;font-size:.45rem;font-weight:800;padding:2px 5px;border-radius:2px;}
+.stop-pole2{width:3px;height:38px;background:var(--amber);}
+.pax{position:absolute;left:calc(58% + 13px);top:-38px;font-size:1.1rem;}
+.sig-el{position:absolute;left:26%;top:-48px;display:flex;flex-direction:column;align-items:center;}
+.sig-box2{background:#080808;border:1.5px solid #1a2030;border-radius:5px;padding:4px;display:flex;flex-direction:column;gap:3px;}
+.sl2{width:14px;height:14px;border-radius:50%;}
+.sl2.r{background:#3d0f0f;}
+.sl2.g{background:var(--green);box-shadow:0 0 6px var(--green);}
+.sp2{width:2px;height:24px;background:var(--border);}
+.sb2{width:11px;height:3px;background:var(--border);border-radius:2px;}
+.dist-tag{position:absolute;left:26%;top:96px;font-size:.52rem;color:var(--amber);transform:translateX(-50%);white-space:nowrap;}
+.pcards{display:grid;grid-template-columns:repeat(3,1fr);gap:.65rem;margin-top:1rem;}
+.pc{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:.75rem .85rem;display:flex;gap:.55rem;}
+.pc-acc{width:3px;border-radius:2px;background:var(--teal);flex-shrink:0;align-self:stretch;}
+.pc h4{font-family:'Syne',sans-serif;font-size:.74rem;color:var(--white);margin-bottom:.15rem;}
+.pc p{font-size:.65rem;color:var(--muted);line-height:1.38;}
+
+/* ══════════════════════════════════════
+   SLIDE 3 — HOW IT WORKS
+══════════════════════════════════════ */
+.hiw-body{flex:1;display:flex;gap:1rem;padding:3% 5%;}
+.hiw-left{width:40%;display:flex;flex-direction:column;justify-content:center;}
+.hiw-right{width:60%;display:flex;flex-direction:column;justify-content:center;gap:.55rem;}
+
+.step-row{display:flex;gap:.85rem;align-items:flex-start;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:.75rem .9rem;position:relative;}
+.step-row.hl{border-color:var(--teal);}
+.step-row.hl::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--teal);border-radius:3px 0 0 3px;}
+.sn{font-family:'Syne',sans-serif;font-size:1.05rem;font-weight:800;color:var(--teal);min-width:26px;line-height:1.2;}
+.sb h4{font-family:'Syne',sans-serif;font-size:.78rem;color:var(--white);margin-bottom:.15rem;}
+.sb p{font-size:.68rem;color:var(--muted);line-height:1.38;}
+
+/* signal showcase */
+.sig-show{display:flex;flex-direction:column;align-items:center;gap:0;}
+.sig-box-lg{background:#080808;border:3px solid #1a2a3a;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 0 60px rgba(15,188,176,.08);}
+.sl-lg{width:78px;height:78px;border-radius:50%;}
+.sl-lg.r{background:radial-gradient(circle at 35% 35%,#5a1515,#1a0505);}
+.sl-lg.g{background:radial-gradient(circle at 35% 35%,#4ade80,#16a34a);box-shadow:0 0 35px rgba(34,197,94,.75),0 0 70px rgba(34,197,94,.35);animation:glow-g 2s infinite;}
+.pole-lg{width:7px;height:80px;background:#1a2a3a;border-radius:4px;}
+.base-lg{width:52px;height:10px;background:#1a2a3a;border-radius:5px;}
+.cost-badge{background:var(--card);border:1px solid var(--amber);border-radius:10px;padding:.65rem .9rem;text-align:center;margin-top:.8rem;}
+.cost-v{font-family:'Syne',sans-serif;font-size:1.6rem;font-weight:800;color:var(--amber);}
+.cost-l{font-size:.6rem;color:var(--muted);margin-top:.2rem;}
+.green-lbl{font-size:.68rem;color:var(--green);margin-top:.5rem;letter-spacing:.04em;}
+
+/* ══════════════════════════════════════
+   SLIDE 4 — PASSENGER PAGE
+══════════════════════════════════════ */
+.demo-wrap{flex:1;display:flex;gap:0;}
+.demo-left{width:40%;padding:3.5% 4.5%;display:flex;flex-direction:column;justify-content:center;}
+.demo-right{width:60%;background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden;}
+
+.pp-rings{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;}
+.pp-ring{position:absolute;border-radius:50%;border:1px solid var(--teal);}
+.pp-ring:nth-child(1){width:200px;height:200px;opacity:.04;}
+.pp-ring:nth-child(2){width:310px;height:310px;opacity:.025;}
+.pp-ring:nth-child(3){width:420px;height:420px;opacity:.015;}
+
+.pp-stop-badge{display:inline-flex;align-items:center;gap:.4rem;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:.25rem .75rem;font-size:.6rem;color:var(--muted);margin-bottom:.8rem;}
+.pp-stop-badge span{color:var(--teal);font-weight:600;}
+.pp-h1{font-family:'Syne',sans-serif;font-size:1.5rem;font-weight:800;color:var(--white);text-align:center;line-height:1.1;margin-bottom:.55rem;}
+.pp-pills{display:flex;gap:.35rem;flex-wrap:wrap;justify-content:center;margin-bottom:1.1rem;}
+.pp-pill{padding:.2rem .55rem;border-radius:13px;border:1px solid var(--border);background:var(--card);color:var(--muted);font-size:.58rem;}
+.pp-pill.s{border-color:var(--teal);color:var(--teal);background:var(--teal2);}
+.pp-btn-wrap{position:relative;margin-bottom:1rem;}
+.pp-rs{position:absolute;border-radius:50%;border:1.5px solid var(--teal);opacity:.18;animation:spin 8s linear infinite;}
+.pp-rs:nth-child(1){width:136px;height:136px;inset:-8px;}
+.pp-rs:nth-child(2){width:154px;height:154px;inset:-17px;border-style:dashed;opacity:.1;animation-duration:12s;animation-direction:reverse;}
+.pp-btn{width:118px;height:118px;border-radius:50%;background:var(--card);border:2px solid var(--teal);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;animation:glow-t 2.5s infinite;position:relative;z-index:1;}
+.pp-btn-ic{font-size:1.7rem;}
+.pp-btn-lb{font-size:.46rem;color:var(--white);font-weight:700;letter-spacing:.06em;}
+.pp-status{background:var(--card);border:1px solid var(--border);border-radius:11px;padding:.65rem .9rem;text-align:center;min-width:200px;}
+.pp-sl{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block;margin-right:.35rem;}
+.pp-st{font-size:.68rem;color:var(--white);font-weight:500;}
+.pp-sub{font-size:.58rem;color:var(--muted);margin-top:.25rem;}
+
+.feat-list{display:flex;flex-direction:column;gap:.48rem;margin-top:1rem;}
+.feat{display:flex;gap:.6rem;align-items:flex-start;background:var(--card);border:1px solid var(--border);border-radius:9px;padding:.62rem .78rem;}
+.feat-acc{width:3px;border-radius:2px;background:var(--teal);flex-shrink:0;align-self:stretch;}
+.feat h4{font-family:'Syne',sans-serif;font-size:.72rem;color:var(--white);margin-bottom:.1rem;}
+.feat p{font-size:.63rem;color:var(--muted);line-height:1.35;}
+
+/* ══════════════════════════════════════
+   SLIDE 5 — DRIVER + ADMIN
+══════════════════════════════════════ */
+.s5-body{flex:1;display:flex;flex-direction:column;padding:3% 4.5%;}
+.s5-cols{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:.85rem;margin-top:.8rem;}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;}
+.panel-head{padding:.5rem .9rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.panel-head h3{font-family:'Syne',sans-serif;font-size:.76rem;color:var(--white);}
+.panel-head span{font-size:.6rem;color:var(--muted);}
+.panel-body{flex:1;padding:.7rem;display:flex;flex-direction:column;gap:.5rem;overflow:hidden;}
+.alert-b{background:rgba(34,197,94,.07);border:1px solid var(--green);border-radius:7px;padding:.42rem .65rem;display:flex;align-items:center;gap:.45rem;}
+.alert-dot2{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 5px var(--green);flex-shrink:0;animation:blink .9s infinite;}
+.alert-b p{font-size:.61rem;color:var(--white);}
+.alert-b p strong{color:var(--green);}
+.mini-hw{background:#0c1b2e;border:1px solid var(--border);border-radius:6px;height:32px;position:relative;overflow:hidden;display:flex;align-items:center;flex-shrink:0;}
+.mini-dashes{position:absolute;left:0;right:0;top:50%;height:2px;background:repeating-linear-gradient(90deg,var(--amber) 0 12px,transparent 12px 26px);opacity:.28;}
+.mini-bus{position:absolute;font-size:.9rem;animation:bgo 4s linear infinite;}
+.sc-grid{display:grid;grid-template-columns:1fr 1fr;gap:.42rem;}
+.sc2{background:var(--card);border:1px solid var(--border);border-radius:7px;padding:.48rem .58rem;}
+.sc2.waiting{border-color:var(--green);background:rgba(34,197,94,.05);}
+.sc2-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.25rem;}
+.sc2-name{font-family:'Syne',sans-serif;font-size:.65rem;color:var(--white);}
+.sc2-dist{font-size:.54rem;color:var(--muted);}
+.sc2-light{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.55rem;}
+.sc2-light.r{background:rgba(239,68,68,.1);border:1.5px solid var(--red);}
+.sc2-light.g{background:rgba(34,197,94,.1);border:1.5px solid var(--green);animation:lp 1s infinite;}
+.sc2-badge{font-size:.54rem;padding:.12rem .36rem;border-radius:5px;display:inline-block;}
+.sc2-badge.w{background:rgba(34,197,94,.1);color:var(--green);}
+.sc2-badge.c{background:rgba(239,68,68,.08);color:var(--red);}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:.35rem;margin-bottom:.5rem;}
+.mc{background:var(--card);border:1px solid var(--border);border-radius:7px;padding:.42rem .5rem;text-align:center;}
+.mc .v{font-family:'Syne',sans-serif;font-size:1rem;font-weight:800;line-height:1;}
+.mc .v.t{color:var(--teal);}
+.mc .v.g{color:var(--green);}
+.mc .v.a{color:var(--amber);}
+.mc .l{font-size:.5rem;color:var(--muted);margin-top:.18rem;}
+.mini-map{background:#081420;border:1px solid var(--border);border-radius:7px;flex:1;overflow:hidden;}
+.mini-map svg{width:100%;height:100%;}
+.log-rows{display:flex;flex-direction:column;}
+.lr{display:flex;align-items:center;gap:.45rem;padding:.3rem .55rem;border-bottom:1px solid var(--border);font-size:.58rem;}
+.ld{width:5px;height:5px;border-radius:50%;flex-shrink:0;}
+.ld.req{background:var(--teal);}
+.ld.pick{background:var(--green);}
+.ld.sk{background:var(--muted);}
+.lr-stop{color:var(--white);font-weight:500;min-width:52px;}
+.lr-ev{color:var(--muted);flex:1;}
+.lr-t{color:var(--muted);font-size:.54rem;}
+
+/* ══════════════════════════════════════
+   SLIDE 6 — TECH ARCHITECTURE
+══════════════════════════════════════ */
+.arch-body{flex:1;display:flex;gap:1rem;padding:3% 5%;}
+.arch-left{width:50%;display:flex;flex-direction:column;gap:.65rem;justify-content:center;}
+.arch-right{width:50%;display:flex;flex-direction:column;gap:.65rem;justify-content:center;}
+
+.arch-layer{background:var(--card);border:1px solid var(--border);border-radius:11px;padding:.75rem 1rem;display:flex;gap:.8rem;align-items:flex-start;}
+.arch-layer.hl{border-left:3px solid var(--teal);}
+.arch-icon{font-size:1.3rem;flex-shrink:0;margin-top:1px;}
+.arch-body2 h4{font-family:'Syne',sans-serif;font-size:.78rem;color:var(--white);margin-bottom:.2rem;}
+.arch-body2 p{font-size:.65rem;color:var(--muted);line-height:1.38;}
+.arch-tags{display:flex;gap:.3rem;flex-wrap:wrap;margin-top:.4rem;}
+.at{font-size:.57rem;padding:.15rem .45rem;border-radius:5px;background:var(--surface);border:1px solid var(--border);color:var(--muted);}
+.at.t{border-color:var(--teal);color:var(--teal);}
+
+.flow-wrap{display:flex;flex-direction:column;gap:0;align-items:center;}
+.flow-node{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:.6rem 1rem;width:100%;text-align:center;}
+.flow-node h4{font-family:'Syne',sans-serif;font-size:.76rem;color:var(--white);}
+.flow-node p{font-size:.6rem;color:var(--muted);margin-top:.12rem;}
+.flow-node.hl{border-color:var(--teal);background:var(--teal2);}
+.flow-node.gn{border-color:var(--green);background:var(--green2);}
+.flow-arrow{width:2px;height:22px;background:repeating-linear-gradient(to bottom,var(--teal) 0 5px,transparent 5px 10px);margin:0 auto;opacity:.5;}
+
+/* ══════════════════════════════════════
+   SLIDE 7 — IMPACT & CTA
+══════════════════════════════════════ */
+.s7-wrap{flex:1;display:flex;flex-direction:column;padding:3% 5%;}
+.stat-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:.7rem;margin-bottom:1.2rem;}
+.stat-c{background:var(--card);border:1px solid var(--border);border-radius:11px;padding:.9rem;text-align:center;}
+.stat-c .big{font-family:'Syne',sans-serif;font-size:2.2rem;font-weight:800;line-height:1;}
+.stat-c .big.t{color:var(--teal);}
+.stat-c .big.a{color:var(--amber);}
+.stat-c .big.g{color:var(--green);}
+.stat-c .big.w{color:var(--white);}
+.stat-c .sub{font-size:.64rem;color:var(--muted);margin-top:.3rem;line-height:1.4;}
+.s7-cols{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:1rem;}
+.rm-list{display:flex;flex-direction:column;gap:.48rem;}
+.rm{display:flex;gap:.65rem;align-items:flex-start;background:var(--card);border:1px solid var(--border);border-radius:9px;padding:.58rem .72rem;}
+.rm-n{width:20px;height:20px;border-radius:50%;background:var(--teal);color:#000;font-family:'Syne',sans-serif;font-size:.6rem;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.rm h4{font-family:'Syne',sans-serif;font-size:.72rem;color:var(--white);margin-bottom:.1rem;}
+.rm p{font-size:.62rem;color:var(--muted);line-height:1.35;}
+.win-card{background:rgba(15,188,176,.06);border:1px solid var(--teal);border-radius:11px;padding:.9rem;display:flex;flex-direction:column;gap:.48rem;}
+.wi{display:flex;gap:.55rem;align-items:flex-start;}
+.wc{width:17px;height:17px;border-radius:50%;background:rgba(15,188,176,.12);border:1px solid var(--teal);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:.5rem;color:var(--teal);}
+.wi p{font-size:.67rem;color:#7aadcc;line-height:1.38;}
+.wi p strong{color:var(--white);}
+.ty{margin-top:auto;padding-top:.7rem;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+.ty h3{font-family:'Syne',sans-serif;font-size:.95rem;color:var(--white);}
+.ty span{font-size:.62rem;color:var(--muted);}
+</style>
+</head>
+<body>
+<div id="cur"></div>
+<div class="deck">
+
+<!-- ══ SLIDE 1 — TITLE ══ -->
+<div class="slide active" id="s1">
+  <div class="sw-nav">
+    <div class="sw-brand">🚦 BusSignal</div>
+    <div class="sw-dot"></div>
+    <div class="sw-pill on">🧍 Passenger</div>
+    <div class="sw-pill">🚌 Driver</div>
+    <div class="sw-pill">📊 Admin</div>
+  </div>
+  <div class="s1-body">
+    <div class="s1-left">
+      <div class="eyebrow">Solve for India 2026 · Problem #3 · Civic Solutions</div>
+      <h1 class="s1-h1">Smart Bus<br><span>Signal System</span></h1>
+      <p class="s1-sub">A full 3-page web app that lets passengers request a bus pickup at isolated service road stops — and shows drivers a live green/red signal, no app required.</p>
+      <div class="tag-row">
+        <div class="tag hl">Live web demo</div>
+        <div class="tag am">3 pages · 1 HTML file</div>
+        <div class="tag gn">Real-time cross-tab sync</div>
+        <div class="tag">Works offline</div>
+      </div>
+    </div>
+    <div class="s1-right">
+      <div class="grid-bg"></div>
+      <div class="screen-stack">
+        <div class="scr back">
+          <div class="scr-nav"><div class="scr-brand">🚦 BusSignal</div></div>
+          <div class="scr-body" style="padding:8px;">
+            <div style="font-size:.4rem;color:var(--muted);margin-bottom:4px;font-family:'Syne',sans-serif;">📊 Admin</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px;margin-bottom:4px;">
+              <div style="background:var(--card);border:1px solid var(--border);border-radius:4px;padding:3px;text-align:center;"><div style="font-family:'Syne',sans-serif;font-size:.65rem;color:var(--teal);">4</div><div style="font-size:.32rem;color:var(--muted);">Requests</div></div>
+              <div style="background:var(--card);border:1px solid var(--border);border-radius:4px;padding:3px;text-align:center;"><div style="font-family:'Syne',sans-serif;font-size:.65rem;color:var(--green);">1</div><div style="font-size:.32rem;color:var(--muted);">Active</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="scr mid">
+          <div class="scr-nav"><div class="scr-brand">🚦 BusSignal</div></div>
+          <div class="scr-body" style="padding:8px;">
+            <div style="font-size:.4rem;color:var(--muted);margin-bottom:5px;font-family:'Syne',sans-serif;">🚌 Driver</div>
+            <div style="background:rgba(34,197,94,.08);border:1px solid var(--green);border-radius:4px;padding:4px;font-size:.36rem;color:var(--green);margin-bottom:4px;">⚡ Passenger at Stop 01</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px;">
+              <div style="background:rgba(34,197,94,.06);border:1px solid var(--green);border-radius:4px;padding:3px;"><div style="font-size:.36rem;color:var(--white);font-family:'Syne',sans-serif;">Stop 01</div><div style="font-size:.3rem;color:var(--green);">🟢 WAITING</div></div>
+              <div style="background:var(--card);border:1px solid var(--border);border-radius:4px;padding:3px;"><div style="font-size:.36rem;color:var(--white);font-family:'Syne',sans-serif;">Stop 02</div><div style="font-size:.3rem;color:var(--red);">🔴 Clear</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="scr front">
+          <div class="scr-nav"><div class="scr-brand">🚦 BusSignal</div></div>
+          <div class="scr-body">
+            <div class="scr-badge">🧍 Passenger</div>
+            <div class="scr-stop">📍 <span>Stop 01 — Kamaraj Nagar</span></div>
+            <div style="display:flex;justify-content:center;margin-bottom:8px;">
+              <div class="scr-btn"><div class="scr-btn-ic">🔴</div><div class="scr-btn-lb">TAP TO REQUEST</div></div>
+            </div>
+            <div class="scr-status"><div class="scr-sl">Status</div><div class="scr-sv">No active request</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 2 — PROBLEM ══ -->
+<div class="slide" id="s2">
+  <div class="sw-nav">
+    <div class="sw-brand">🚦 BusSignal</div><div class="sw-dot"></div>
+    <div class="sw-pill">🧍 Passenger</div><div class="sw-pill">🚌 Driver</div><div class="sw-pill">📊 Admin</div>
+  </div>
+  <div class="body-pad" style="flex:1;display:flex;flex-direction:column;">
+    <div class="sl-label">The Problem</div>
+    <div class="sl-title" style="font-size:clamp(1.6rem,3.5vw,2.8rem);margin-bottom:1.2rem;">Buses skip service road stops.<br><span style="color:var(--muted);font-size:55%;font-weight:400;">Passengers stranded. Drivers blamed. No one wins.</span></div>
+    <div class="road-scene">
+      <div style="position:relative;">
+        <div class="rb sr">
+          <div class="rb-lbl">Service Road</div>
+          <div class="stop-el"><div class="stop-flag">STOP</div><div class="stop-pole2"></div></div>
+          <div class="pax">🧍</div>
+          <div class="sig-el">
+            <div class="sig-box2"><div class="sl2 r"></div><div class="sl2 g"></div></div>
+            <div class="sp2"></div><div class="sb2"></div>
+          </div>
+          <div class="dist-tag">← 100m before junction</div>
+        </div>
+        <div class="road-gap"><div class="conn"></div></div>
+        <div class="rb hw">
+          <div class="dashes"></div>
+          <div class="rb-lbl">Highway</div>
+          <div class="bus-anim">🚌</div>
+          <div class="skip-lbl">no signal → driver skips</div>
+        </div>
+      </div>
+    </div>
+    <div class="pcards">
+      <div class="pc"><div class="pc-acc"></div><div><h4>Drivers avoid detour</h4><p>1 km off highway with no proof anyone's waiting — they skip every time</p></div></div>
+      <div class="pc"><div class="pc-acc"></div><div><h4>Passengers stranded</h4><p>No way to signal the bus — missing it means waiting another hour</p></div></div>
+      <div class="pc"><div class="pc-acc"></div><div><h4>Wasted fuel &amp; time</h4><p>Empty detours cost money; occupied stops never get served</p></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 3 — HOW IT WORKS ══ -->
+<div class="slide" id="s3">
+  <div class="sw-nav">
+    <div class="sw-brand">🚦 BusSignal</div><div class="sw-dot"></div>
+    <div class="sw-pill">🧍 Passenger</div><div class="sw-pill">🚌 Driver</div><div class="sw-pill">📊 Admin</div>
+  </div>
+  <div class="hiw-body">
+    <div class="hiw-left">
+      <div class="sl-label">How It Works</div>
+      <div class="sl-title" style="font-size:clamp(1.5rem,3vw,2.5rem);margin-bottom:.8rem;">One button.<br>One light.<br>Every passenger picked up.</div>
+      <p class="sl-sub" style="font-size:.78rem;">No driver app. No cabin screen. Just a physical green/red signal pole 100m before the service road junction — a language every driver already knows.</p>
+      <div class="cost-badge" style="margin-top:1rem;text-align:left;display:flex;align-items:center;gap:.8rem;padding:.65rem .9rem;">
+        <div><div class="cost-v">₹2,000</div><div class="cost-l">per stop — ESP32 + LEDs + button + solar</div></div>
+      </div>
+    </div>
+    <div class="hiw-right">
+      <div class="step-row hl">
+        <div class="sn">01</div>
+        <div class="sb"><h4>Passenger presses button</h4><p>Weatherproof button at the service road stop sends RF signal</p></div>
+      </div>
+      <div class="step-row hl">
+        <div class="sn">02</div>
+        <div class="sb"><h4>Web app signal fires</h4><p>BroadcastChannel updates all open tabs in under 100ms — no internet</p></div>
+      </div>
+      <div class="step-row hl">
+        <div class="sn">03</div>
+        <div class="sb"><h4>Driver dashboard turns green 🟢</h4><p>Driver page shows glowing green card for that stop — divert now</p></div>
+      </div>
+      <div class="step-row hl">
+        <div class="sn">04</div>
+        <div class="sb"><h4>Bus picks up. Signal resets.</h4><p>Driver clicks "Mark Picked Up" — admin log updated, light goes red</p></div>
+      </div>
+      <div class="step-row">
+        <div class="sn">05</div>
+        <div class="sb"><h4>Admin sees full analytics</h4><p>Total requests, pickups done, time saved — all on the dashboard</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 4 — PASSENGER PAGE ══ -->
+<div class="slide" id="s4">
+  <div class="sw-nav">
+    <div class="sw-brand">🚦 BusSignal</div><div class="sw-dot"></div>
+    <div class="sw-pill on">🧍 Passenger</div><div class="sw-pill">🚌 Driver</div><div class="sw-pill">📊 Admin</div>
+  </div>
+  <div class="demo-wrap">
+    <div class="demo-left">
+      <div class="sl-label">Page 1 of 3 — Passenger</div>
+      <div class="sl-title" style="font-size:clamp(1.4rem,3vw,2.2rem);margin-bottom:.8rem;">Request your bus<br>with one tap.</div>
+      <p class="sl-sub" style="font-size:.75rem;margin-bottom:.9rem;">Open on any phone. Select stop. Press the glowing button. Signal fires instantly to the driver tab — no login, no account.</p>
+      <div class="feat-list">
+        <div class="feat"><div class="feat-acc"></div><div><h4>Stop selector</h4><p>Pick from 4 service road stops with one tap</p></div></div>
+        <div class="feat"><div class="feat-acc"></div><div><h4>Animated request button</h4><p>Glowing ring animation confirms signal is live</p></div></div>
+        <div class="feat"><div class="feat-acc"></div><div><h4>Live status card</h4><p>Shows active/inactive state, stop name, cancel button</p></div></div>
+        <div class="feat"><div class="feat-acc"></div><div><h4>BroadcastChannel sync</h4><p>Driver tab updates in &lt;100ms — no WiFi, no server</p></div></div>
+      </div>
+    </div>
+    <div class="demo-right">
+      <div class="pp-rings">
+        <div class="pp-ring"></div><div class="pp-ring"></div><div class="pp-ring"></div>
+      </div>
+      <div class="pp-stop-badge">📍 Stop: <span>Stop 01 — Kamaraj Nagar</span></div>
+      <div class="pp-h1">Request<br>Your Bus</div>
+      <div class="pp-pills">
+        <div class="pp-pill s">Stop 01</div>
+        <div class="pp-pill">Stop 02</div>
+        <div class="pp-pill">Stop 03</div>
+        <div class="pp-pill">Stop 04</div>
+      </div>
+      <div class="pp-btn-wrap">
+        <div class="pp-rs"></div><div class="pp-rs"></div>
+        <div class="pp-btn">
+          <div class="pp-btn-ic">🔴</div>
+          <div class="pp-btn-lb">TAP TO REQUEST</div>
+        </div>
+      </div>
+      <div class="pp-status">
+        <div><span class="pp-sl"></span><span class="pp-st">No active request</span></div>
+        <div class="pp-sub">Press the button to signal the driver</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 5 — DRIVER + ADMIN ══ -->
+<div class="slide" id="s5">
+  <div class="sw-nav">
+    <div class="sw-brand">🚦 BusSignal</div><div class="sw-dot"></div>
+    <div class="sw-pill">🧍 Passenger</div>
+    <div class="sw-pill on">🚌 Driver</div>
+    <div class="sw-pill" style="border-color:var(--teal);color:var(--teal);">📊 Admin</div>
+  </div>
+  <div class="s5-body">
+    <div class="sl-label">Pages 2 &amp; 3 — Driver &amp; Admin</div>
+    <div class="sl-title" style="font-size:clamp(1.2rem,2.5vw,2rem);">Driver sees live signals. Admin sees everything.</div>
+    <div class="s5-cols">
+      <div class="panel">
+        <div class="panel-head"><h3>🚌 Driver Dashboard</h3><span>Route NH-48 · TN-01 AB 1234</span></div>
+        <div class="panel-body">
+          <div class="alert-b">
+            <div class="alert-dot2"></div>
+            <p>Passenger waiting at <strong>Stop 01 — Kamaraj Nagar</strong> — divert now</p>
+          </div>
+          <div class="mini-hw"><div class="mini-dashes"></div><div class="mini-bus">🚌</div></div>
+          <div class="sc-grid">
+            <div class="sc2 waiting">
+              <div class="sc2-top"><div><div class="sc2-name">Stop 01</div><div class="sc2-dist">1.2 km off HW</div></div><div class="sc2-light g">🟢</div></div>
+              <div class="sc2-badge w">⚡ WAITING</div>
+            </div>
+            <div class="sc2">
+              <div class="sc2-top"><div><div class="sc2-name">Stop 02</div><div class="sc2-dist">0.9 km off HW</div></div><div class="sc2-light r">🔴</div></div>
+              <div class="sc2-badge c">✓ Clear</div>
+            </div>
+            <div class="sc2">
+              <div class="sc2-top"><div><div class="sc2-name">Stop 03</div><div class="sc2-dist">1.5 km off HW</div></div><div class="sc2-light r">🔴</div></div>
+              <div class="sc2-badge c">✓ Clear</div>
+            </div>
+            <div class="sc2">
+              <div class="sc2-top"><div><div class="sc2-name">Stop 04</div><div class="sc2-dist">1.1 km off HW</div></div><div class="sc2-light r">🔴</div></div>
+              <div class="sc2-badge c">✓ Clear</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>📊 Admin Dashboard</h3><span>Route NH-48 · Real-time</span></div>
+        <div class="panel-body">
+          <div class="metrics">
+            <div class="mc"><div class="v t">4</div><div class="l">Requests</div></div>
+            <div class="mc"><div class="v g">1</div><div class="l">Active</div></div>
+            <div class="mc"><div class="v a">3</div><div class="l">Pickups</div></div>
+            <div class="mc"><div class="v" style="color:var(--white);">24m</div><div class="l">Saved</div></div>
+          </div>
+          <div class="mini-map">
+            <svg viewBox="0 0 340 90" preserveAspectRatio="xMidYMid meet">
+              <rect x="0" y="50" width="340" height="20" fill="#0c1b2e"/>
+              <line x1="0" y1="60" x2="340" y2="60" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="12 14" opacity=".28"/>
+              <rect x="0" y="30" width="340" height="13" fill="#081525"/>
+              <text x="4" y="27" font-size="6" fill="#4a6a88" font-family="DM Sans" letter-spacing="1">SERVICE ROAD</text>
+              <text x="4" y="58" font-size="6" fill="#4a6a88" font-family="DM Sans" letter-spacing="1">HIGHWAY</text>
+              <line x1="60" y1="30" x2="60" y2="50" stroke="#1e3050" stroke-width="1" stroke-dasharray="3 3"/>
+              <line x1="140" y1="30" x2="140" y2="50" stroke="#1e3050" stroke-width="1" stroke-dasharray="3 3"/>
+              <line x1="220" y1="30" x2="220" y2="50" stroke="#1e3050" stroke-width="1" stroke-dasharray="3 3"/>
+              <line x1="295" y1="30" x2="295" y2="50" stroke="#1e3050" stroke-width="1" stroke-dasharray="3 3"/>
+              <rect x="58.5" y="14" width="3" height="16" fill="#1e3050" rx="1"/>
+              <rect x="138.5" y="14" width="3" height="16" fill="#1e3050" rx="1"/>
+              <rect x="218.5" y="14" width="3" height="16" fill="#1e3050" rx="1"/>
+              <rect x="293.5" y="14" width="3" height="16" fill="#1e3050" rx="1"/>
+              <circle cx="60" cy="9" r="6" fill="#22c55e"/>
+              <circle cx="60" cy="9" r="9" fill="none" stroke="#22c55e" stroke-width="1" opacity=".3"/>
+              <circle cx="140" cy="9" r="6" fill="#3d0f0f"/>
+              <circle cx="220" cy="9" r="6" fill="#3d0f0f"/>
+              <circle cx="295" cy="9" r="6" fill="#3d0f0f"/>
+              <text x="60" y="82" font-size="5.5" fill="#4a6a88" font-family="DM Sans" text-anchor="middle">Stop 01</text>
+              <text x="140" y="82" font-size="5.5" fill="#4a6a88" font-family="DM Sans" text-anchor="middle">Stop 02</text>
+              <text x="220" y="82" font-size="5.5" fill="#4a6a88" font-family="DM Sans" text-anchor="middle">Stop 03</text>
+              <text x="295" y="82" font-size="5.5" fill="#4a6a88" font-family="DM Sans" text-anchor="middle">Stop 04</text>
+              <text x="8" y="82" font-size="5" fill="#22c55e" font-family="DM Sans">🟢 = waiting</text>
+            </svg>
+          </div>
+          <div class="log-rows">
+            <div class="lr"><div class="ld req"></div><div class="lr-stop">Stop 01</div><div class="lr-ev">Passenger requested pickup</div><div class="lr-t">14:32</div></div>
+            <div class="lr"><div class="ld pick"></div><div class="lr-stop">Stop 03</div><div class="lr-ev">Bus arrived — picked up ✓</div><div class="lr-t">14:18</div></div>
+            <div class="lr"><div class="ld sk"></div><div class="lr-stop">Stop 02</div><div class="lr-ev">Request cancelled</div><div class="lr-t">14:05</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 6 — TECH ARCHITECTURE ══ -->
+<div class="slide" id="s6">
+  <div class="sw-nav">
+    <div class="sw-brand">🚦 BusSignal</div><div class="sw-dot"></div>
+    <div class="sw-pill">🧍 Passenger</div><div class="sw-pill">🚌 Driver</div><div class="sw-pill">📊 Admin</div>
+  </div>
+  <div class="arch-body">
+    <div class="arch-left">
+      <div class="sl-label">Tech Architecture</div>
+      <div class="sl-title" style="font-size:clamp(1.3rem,2.8vw,2.2rem);margin-bottom:1rem;">Lightweight.<br>Offline-first.<br>Deployable anywhere.</div>
+      <div class="arch-layer hl">
+        <div class="arch-icon">🎨</div>
+        <div class="arch-body2">
+          <h4>Frontend — HTML + CSS + JS</h4>
+          <p>Single HTML file. No framework. Works on any browser, any device.</p>
+          <div class="arch-tags"><div class="at t">Syne font</div><div class="at t">DM Sans</div><div class="at t">CSS animations</div></div>
+        </div>
+      </div>
+      <div class="arch-layer hl">
+        <div class="arch-icon">📡</div>
+        <div class="arch-body2">
+          <h4>Real-time Sync — BroadcastChannel API</h4>
+          <p>Native browser API. Two tabs talk to each other instantly with zero latency.</p>
+          <div class="arch-tags"><div class="at t">No WebSocket</div><div class="at t">No Firebase</div><div class="at t">No server</div></div>
+        </div>
+      </div>
+      <div class="arch-layer hl">
+        <div class="arch-icon">🔧</div>
+        <div class="arch-body2">
+          <h4>Hardware Bridge — ESP32 + RF</h4>
+          <p>Physical button → RF signal → ESP32 → triggers browser via USB serial or local WiFi</p>
+          <div class="arch-tags"><div class="at">ESP32</div><div class="at">433MHz RF</div><div class="at">Solar 5V</div></div>
+        </div>
+      </div>
+      <div class="arch-layer hl">
+        <div class="arch-icon">☁️</div>
+        <div class="arch-body2">
+          <h4>Scale-up — Firebase (future)</h4>
+          <p>Swap BroadcastChannel for Firebase Realtime DB to sync across cities.</p>
+          <div class="arch-tags"><div class="at">Firestore</div><div class="at">Firebase Hosting</div><div class="at">Free tier</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arch-right">
+      <div class="sl-label" style="text-align:center;">Data Flow</div>
+      <div class="flow-wrap" style="width:100%;">
+        <div class="flow-node hl"><h4>🧍 Passenger presses button</h4><p>On web app or physical button at stop</p></div>
+        <div class="flow-arrow"></div>
+        <div class="flow-node"><h4>📡 BroadcastChannel fires</h4><p>State update sent to all open tabs instantly</p></div>
+        <div class="flow-arrow"></div>
+        <div class="flow-node hl"><h4>🚌 Driver tab updates</h4><p>Green card + alert banner appear for that stop</p></div>
+        <div class="flow-arrow"></div>
+        <div class="flow-node"><h4>🚌 Bus diverts → pickup</h4><p>Driver clicks Mark Picked Up on their screen</p></div>
+        <div class="flow-arrow"></div>
+        <div class="flow-node gn"><h4>📊 Admin log updated</h4><p>Pickup recorded · metrics updated · signal resets red</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SLIDE 7 — IMPACT & CTA ══ -->
+<div class="slide" id="s7">
+  <div class="sw-nav">
+    <div class="sw-brand">🚦 BusSignal</div><div class="sw-dot"></div>
+    <div class="sw-pill">🧍 Passenger</div><div class="sw-pill">🚌 Driver</div><div class="sw-pill on">📊 Admin</div>
+  </div>
+  <div class="s7-wrap">
+    <div class="sl-label">Impact &amp; Roadmap</div>
+    <div class="sl-title" style="font-size:clamp(1.4rem,3vw,2.4rem);margin-bottom:1rem;">Built for 1 stop. Scales to every highway in India.</div>
+    <div class="stat-cards">
+      <div class="stat-c"><div class="big t">₹2K</div><div class="sub">Hardware cost<br>per stop</div></div>
+      <div class="stat-c"><div class="big a">0</div><div class="sub">Driver apps<br>needed</div></div>
+      <div class="stat-c"><div class="big g">3</div><div class="sub">Live pages<br>in demo</div></div>
+      <div class="stat-c"><div class="big w">&lt;1s</div><div class="sub">Signal sync<br>latency</div></div>
+    </div>
+    <div class="s7-cols">
+      <div>
+        <div class="sl-label" style="margin-bottom:.55rem;">Roadmap</div>
+        <div class="rm-list">
+          <div class="rm"><div class="rm-n">1</div><div><h4>Week 1–2 — Hardware MVP</h4><p>ESP32 + button + LEDs wired, solar powered, field tested</p></div></div>
+          <div class="rm"><div class="rm-n">2</div><div><h4>Month 1 — Pilot Route</h4><p>One NH-48 service road stop, collect driver &amp; passenger feedback</p></div></div>
+          <div class="rm"><div class="rm-n">3</div><div><h4>Month 3 — Firebase + SMS</h4><p>Scale to multiple routes, add SMS fallback for feature phones</p></div></div>
+          <div class="rm"><div class="rm-n">4</div><div><h4>Month 6 — Authority Pitch</h4><p>Present data to TNSTC / KSRTC for official adoption</p></div></div>
+        </div>
+      </div>
+      <div>
+        <div class="sl-label" style="margin-bottom:.55rem;">Why This Wins</div>
+        <div class="win-card">
+          <div class="wi"><div class="wc">✓</div><p><strong>Zero driver training</strong> — red/green is universal language</p></div>
+          <div class="wi"><div class="wc">✓</div><p><strong>Works fully offline</strong> — BroadcastChannel, no WiFi at venue needed</p></div>
+          <div class="wi"><div class="wc">✓</div><p><strong>Live demo right now</strong> — open 2 tabs, press button, judges see it instantly</p></div>
+          <div class="wi"><div class="wc">✓</div><p><strong>Real personal problem</strong> — born from being stranded on NH-48 service road</p></div>
+          <div class="wi"><div class="wc">✓</div><p><strong>Complete 3-page system</strong> — passenger + driver + admin all built and working</p></div>
+          <div class="wi"><div class="wc">✓</div><p><strong>Sustainability focus</strong> — solar powered, saves bus fuel on empty detours</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="ty">
+      <h3>Thank you — Smart Bus Signal System 🚦</h3>
+      <span>Solve for India 2026 · Problem #3 · Team BusSignal</span>
+    </div>
+  </div>
+</div>
+
+</div><!-- /deck -->
+
+<!-- Controls -->
+<div class="ctrl-bar">
+  <button class="cb" onclick="prev()">‹</button>
+  <div class="dots" id="dots"></div>
+  <div class="ctr" id="ctr">1 / 7</div>
+  <button class="cb" onclick="next()">›</button>
+  <span class="kh">← → keys · swipe</span>
+</div>
+
+<script>
+const slides=document.querySelectorAll('.slide'),N=slides.length;let cur=0;
+function goTo(n){slides[cur].classList.remove('active');cur=(n+N)%N;slides[cur].classList.add('active');document.getElementById('ctr').textContent=(cur+1)+' / '+N;document.querySelectorAll('.dot').forEach((d,i)=>d.className='dot'+(i===cur?' on':''));}
+function next(){goTo(cur+1);}function prev(){goTo(cur-1);}
+document.addEventListener('keydown',e=>{if(['ArrowRight','ArrowDown',' '].includes(e.key)){e.preventDefault();next();}if(['ArrowLeft','ArrowUp'].includes(e.key)){e.preventDefault();prev();}});
+let tx=0;document.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;});document.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>50){dx<0?next():prev();}});
+const de=document.getElementById('dots');for(let i=0;i<N;i++){const d=document.createElement('div');d.className='dot'+(i===0?' on':'');d.onclick=()=>goTo(i);de.appendChild(d);}
+const c2=document.getElementById('cur');document.addEventListener('mousemove',e=>{c2.style.left=e.clientX+'px';c2.style.top=e.clientY+'px';});
+</script>
+</body>
+</html>

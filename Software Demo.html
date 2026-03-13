@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Bus Signal System v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#060d1a;--surface:#0d1a2e;--card:#112035;--border:#1e3050;
+  --teal:#0fbcb0;--teal2:rgba(15,188,176,0.1);
+  --amber:#f59e0b;--green:#22c55e;--green2:rgba(34,197,94,0.12);
+  --red:#ef4444;--red2:rgba(239,68,68,0.1);
+  --white:#eef6ff;--muted:#4a6a88;--text:#c8dff0;
+  --orange:#f97316;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;overflow-x:hidden;}
+h1,h2,h3,h4{font-family:'Syne',sans-serif;}
+input,select,button,textarea{font-family:'DM Sans',sans-serif;}
+
+/* NAV */
+nav{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(6,13,26,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 1.2rem;height:52px;gap:.4rem;}
+.nav-brand{font-family:'Syne',sans-serif;font-weight:800;font-size:.95rem;color:var(--teal);margin-right:auto;letter-spacing:-.02em;}
+.nav-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);animation:ndot 2s infinite;margin-right:.3rem;}
+@keyframes ndot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+.nav-btn{padding:.32rem .75rem;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:.75rem;cursor:pointer;transition:all .2s;}
+.nav-btn:hover{border-color:var(--teal);color:var(--teal);}
+.nav-btn.active{background:var(--teal);border-color:var(--teal);color:#000;font-weight:600;}
+
+/* PAGES */
+.page{display:none;padding-top:52px;min-height:100vh;}
+.page.active{display:block;}
+
+/* ── SHARED COMPONENTS ── */
+.section-lbl{font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);margin-bottom:.55rem;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;}
+.card-p{padding:.85rem 1rem;}
+select.hw-select{width:100%;padding:.55rem .8rem;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--white);font-size:.82rem;cursor:pointer;outline:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' stroke='%234a6a88' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .7rem center;}
+select.hw-select:focus{border-color:var(--teal);}
+.badge{display:inline-flex;align-items:center;gap:.35rem;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:.25rem .7rem;font-size:.68rem;color:var(--muted);}
+.badge span{color:var(--teal);font-weight:600;}
+input.inp{width:100%;padding:.5rem .75rem;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--white);font-size:.82rem;outline:none;}
+input.inp:focus{border-color:var(--teal);}
+.btn-primary{padding:.5rem 1.1rem;border-radius:8px;background:var(--teal);border:none;color:#000;font-weight:600;font-size:.8rem;cursor:pointer;transition:all .2s;}
+.btn-primary:hover{opacity:.85;}
+.btn-ghost{padding:.45rem 1rem;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:.78rem;cursor:pointer;transition:all .2s;}
+.btn-ghost:hover{border-color:var(--teal);color:var(--teal);}
+.btn-red{padding:.4rem .9rem;border-radius:8px;border:1px solid var(--red);background:var(--red2);color:var(--red);font-size:.75rem;cursor:pointer;transition:all .2s;}
+.btn-red:hover{background:rgba(239,68,68,.2);}
+.tag-green{background:var(--green2);border:1px solid var(--green);color:var(--green);font-size:.68rem;padding:.18rem .5rem;border-radius:6px;display:inline-block;}
+.tag-red{background:var(--red2);border:1px solid rgba(239,68,68,.3);color:var(--red);font-size:.68rem;padding:.18rem .5rem;border-radius:6px;display:inline-block;}
+.tag-amber{background:rgba(249,115,22,.1);border:1px solid rgba(249,115,22,.3);color:var(--orange);font-size:.68rem;padding:.18rem .5rem;border-radius:6px;display:inline-block;}
+
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes lp{0%,100%{box-shadow:0 0 10px rgba(34,197,94,.3)}50%{box-shadow:0 0 22px rgba(34,197,94,.55)}}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes pulse-g{0%,100%{box-shadow:0 0 40px rgba(34,197,94,.18)}50%{box-shadow:0 0 65px rgba(34,197,94,.38)}}
+@keyframes slide-in{from{transform:translateY(-8px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes bgo{0%{left:-50px}100%{left:110%}}
+
+/* TOAST */
+.toast{position:fixed;bottom:1.4rem;right:1.4rem;background:var(--card);border:1px solid var(--teal);border-radius:10px;padding:.7rem 1rem;font-size:.82rem;color:var(--white);z-index:999;transform:translateY(70px);opacity:0;transition:all .3s;pointer-events:none;max-width:300px;}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast.warn{border-color:var(--orange);}
+.toast.alert-t{border-color:var(--red);}
+
+/* ════════════════════════════════
+   PAGE 1 — PASSENGER
+════════════════════════════════ */
+#page-passenger{display:none;flex-direction:column;align-items:center;padding:70px 1.2rem 2rem;min-height:100vh;position:relative;overflow:hidden;}
+#page-passenger.active{display:flex;}
+.p-bg{position:absolute;inset:0;pointer-events:none;}
+.p-bg circle{fill:none;stroke:var(--teal);opacity:.035;}
+
+.p-top{width:100%;max-width:400px;margin-bottom:1.2rem;}
+.p-label{text-align:center;margin-bottom:1.4rem;}
+.p-label h1{font-size:clamp(1.7rem,5vw,2.4rem);color:var(--white);line-height:1.1;margin-bottom:.4rem;}
+.p-label p{font-size:.8rem;color:var(--muted);}
+
+/* highway + stop selector */
+.selector-group{display:flex;flex-direction:column;gap:.55rem;margin-bottom:1.2rem;}
+.sel-row{display:flex;flex-direction:column;gap:.3rem;}
+.sel-lbl{font-size:.65rem;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;}
+
+.stop-pills{display:flex;gap:.4rem;flex-wrap:wrap;}
+.stop-pill{padding:.28rem .7rem;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:.72rem;cursor:pointer;transition:all .2s;}
+.stop-pill.sel{border-color:var(--teal);color:var(--teal);background:var(--teal2);}
+.stop-pill:disabled{opacity:.4;cursor:not-allowed;}
+
+/* BIG BUTTON */
+.sig-wrap{position:relative;margin-bottom:1.5rem;}
+.sig-ring{position:absolute;border-radius:50%;border:1.5px solid var(--teal);opacity:.2;animation:spin 8s linear infinite;}
+.sig-ring:nth-child(1){inset:-14px;}
+.sig-ring:nth-child(2){inset:-26px;border-style:dashed;opacity:.1;animation-duration:12s;animation-direction:reverse;}
+.sig-btn{width:160px;height:160px;border-radius:50%;background:var(--card);border:2.5px solid var(--teal);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;cursor:pointer;position:relative;z-index:1;transition:all .4s;box-shadow:0 0 30px rgba(15,188,176,.12);outline:none;}
+.sig-btn:active{transform:scale(.96);}
+.sig-btn.active-s{background:rgba(34,197,94,.12);border-color:var(--green);box-shadow:0 0 40px rgba(34,197,94,.25);animation:pulse-g 1.5s infinite;}
+.sig-btn .sbi{font-size:2.2rem;line-height:1;}
+.sig-btn .sbl{font-family:'Syne',sans-serif;font-size:.72rem;font-weight:700;color:var(--white);letter-spacing:.06em;}
+
+/* status card */
+.status-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:1rem 1.3rem;text-align:center;width:100%;max-width:340px;}
+.sl-dot{width:9px;height:9px;border-radius:50%;background:var(--muted);display:inline-block;margin-right:.4rem;transition:all .3s;}
+.sl-dot.on{background:var(--green);box-shadow:0 0 6px var(--green);animation:blink 1s infinite;}
+.st-text{font-size:.85rem;font-weight:500;color:var(--white);}
+.st-sub{font-size:.72rem;color:var(--muted);margin-top:.3rem;}
+.wait-timer{font-size:.72rem;color:var(--orange);margin-top:.4rem;display:none;}
+.wait-timer.show{display:block;}
+.contact-admin-btn{margin-top:.65rem;width:100%;padding:.42rem;border-radius:8px;background:rgba(249,115,22,.1);border:1px solid rgba(249,115,22,.35);color:var(--orange);font-size:.75rem;cursor:pointer;display:none;transition:all .2s;}
+.contact-admin-btn.show{display:block;}
+.contact-admin-btn:hover{background:rgba(249,115,22,.2);}
+
+/* ════════════════════════════════
+   PAGE 2 — DRIVER
+════════════════════════════════ */
+#page-driver{display:none;padding:68px 1.2rem 2rem;}
+#page-driver.active{display:block;}
+.driver-hw-selector{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:.85rem 1rem;margin-bottom:1rem;display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;}
+.driver-hw-selector label{font-size:.75rem;color:var(--muted);white-space:nowrap;}
+.driver-hw-selector select{flex:1;min-width:180px;}
+.driver-id-row{display:flex;align-items:center;gap:.6rem;flex:1;}
+.driver-id-row label{font-size:.72rem;color:var(--muted);white-space:nowrap;}
+.driver-id-row input{flex:1;}
+
+.alert-banner{background:rgba(34,197,94,.08);border:1px solid var(--green);border-radius:10px;padding:.7rem 1rem;display:flex;align-items:center;gap:.7rem;margin-bottom:1rem;animation:slide-in .3s ease;display:none;}
+.alert-banner.show{display:flex;}
+.alert-dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);flex-shrink:0;animation:blink .8s infinite;}
+.alert-text{font-size:.84rem;color:var(--white);}
+.alert-text strong{color:var(--green);}
+
+.road-view{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:1rem;margin-bottom:1rem;}
+.highway-strip{position:relative;height:58px;background:#0c1b2e;border-radius:8px;border:1px solid var(--border);overflow:hidden;margin-bottom:.5rem;}
+.hw-dash{position:absolute;left:0;right:0;top:50%;height:3px;margin-top:-1.5px;background:repeating-linear-gradient(90deg,var(--amber) 0 20px,transparent 20px 44px);opacity:.35;}
+.bus-mov{position:absolute;font-size:1.5rem;bottom:6px;animation:bgo 5s linear infinite;}
+
+.stops-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.65rem;}
+.stop-card{background:var(--card);border:1.5px solid var(--border);border-radius:12px;padding:.85rem .9rem;transition:all .3s;position:relative;overflow:hidden;}
+.stop-card.waiting{border-color:var(--green);background:rgba(34,197,94,.05);}
+.stop-card.waiting::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(34,197,94,.07) 0%,transparent 70%);}
+.sc-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.5rem;}
+.sc-name{font-family:'Syne',sans-serif;font-size:.8rem;font-weight:700;color:var(--white);}
+.sc-dist{font-size:.65rem;color:var(--muted);margin-top:2px;}
+.sc-light{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.85rem;transition:all .3s;}
+.sc-light.red{background:var(--red2);border:1.5px solid var(--red);}
+.sc-light.green{background:var(--green2);border:1.5px solid var(--green);animation:lp 1s infinite;}
+
+/* ════════════════════════════════
+   PAGE 3 — ADMIN
+════════════════════════════════ */
+#page-admin{display:none;padding:68px 1.2rem 2rem;}
+#page-admin.active{display:block;}
+
+.metrics-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.65rem;margin-bottom:1.2rem;}
+.mc{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:.85rem 1rem;}
+.mc .v{font-family:'Syne',sans-serif;font-size:1.7rem;font-weight:800;line-height:1;}
+.mc .l{font-size:.65rem;color:var(--muted);margin-top:.2rem;}
+
+/* route table */
+.route-table{width:100%;border-collapse:collapse;font-size:.78rem;}
+.route-table th{padding:.5rem .75rem;text-align:left;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border);font-weight:500;}
+.route-table td{padding:.55rem .75rem;border-bottom:1px solid rgba(30,48,80,.5);vertical-align:middle;}
+.route-table tr:last-child td{border-bottom:none;}
+.route-table tr.hl-row td{background:rgba(34,197,94,.04);}
+
+/* passenger wait panel */
+.wait-panel{background:rgba(249,115,22,.06);border:1px solid rgba(249,115,22,.3);border-radius:12px;padding:.85rem 1rem;margin-bottom:1rem;display:none;}
+.wait-panel.show{display:block;}
+.wait-panel-head{display:flex;align-items:center;gap:.5rem;margin-bottom:.7rem;}
+.wait-panel-head h4{font-family:'Syne',sans-serif;font-size:.82rem;color:var(--orange);}
+.wp-blink{width:7px;height:7px;border-radius:50%;background:var(--orange);animation:blink .7s infinite;}
+.wp-row{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.45rem 0;border-bottom:1px solid rgba(249,115,22,.15);}
+.wp-row:last-child{border-bottom:none;}
+.wp-info{display:flex;flex-direction:column;gap:.2rem;}
+.wp-name{font-size:.78rem;color:var(--white);font-weight:500;}
+.wp-hw{font-size:.65rem;color:var(--muted);}
+.wp-time{font-size:.7rem;color:var(--orange);}
+.wp-actions{display:flex;gap:.4rem;align-items:center;flex-shrink:0;}
+.wp-best{font-size:.67rem;color:var(--teal);}
+
+/* map */
+.map-wrap{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:1rem;height:200px;}
+.map-wrap svg{width:100%;height:100%;}
+
+/* log */
+.log-wrap{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+.log-head{padding:.6rem 1rem;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-size:.72rem;color:var(--muted);}
+.log-row{display:flex;align-items:center;gap:.65rem;padding:.5rem .9rem;border-bottom:1px solid rgba(30,48,80,.5);font-size:.75rem;}
+.log-row:last-child{border-bottom:none;}
+.ld{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.ld.request{background:var(--teal);}
+.ld.pickup{background:var(--green);}
+.ld.skip{background:var(--muted);}
+.ld.contact{background:var(--orange);}
+.log-stop{font-weight:500;color:var(--white);min-width:80px;}
+.log-ev{color:var(--muted);flex:1;}
+.log-t{color:var(--muted);font-size:.65rem;}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand">🚦 BusSignal</div>
+  <div class="nav-dot"></div>
+  <button class="nav-btn active" onclick="showPage('passenger',this)">🧍 Passenger</button>
+  <button class="nav-btn" onclick="showPage('driver',this)">🚌 Driver</button>
+  <button class="nav-btn" onclick="showPage('admin',this)">📊 Admin</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<!-- ════════ PAGE 1 — PASSENGER ════════ -->
+<div class="page active" id="page-passenger">
+  <svg class="p-bg" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
+    <circle cx="200" cy="200" r="110"/><circle cx="200" cy="200" r="170"/>
+    <circle cx="200" cy="200" r="230"/><circle cx="200" cy="200" r="290"/>
+  </svg>
+
+  <div class="p-top">
+    <div class="p-label">
+      <h1>Request<br>Your Bus</h1>
+      <p>Select your highway and stop, then tap the button</p>
+    </div>
+
+    <div class="selector-group">
+      <div class="sel-row">
+        <div class="sel-lbl">Your Highway</div>
+        <select class="hw-select" id="p-highway" onchange="onPassengerHwChange()">
+          <option value="">— Select highway —</option>
+        </select>
+      </div>
+      <div class="sel-row">
+        <div class="sel-lbl">Your Stop</div>
+        <div class="stop-pills" id="p-stops"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Big button -->
+  <div class="sig-wrap">
+    <div class="sig-ring"></div><div class="sig-ring"></div>
+    <button class="sig-btn" id="sigBtn" onclick="toggleSignal()">
+      <div class="sbi" id="sbi">🔴</div>
+      <div class="sbl" id="sbl">TAP TO REQUEST</div>
+    </button>
+  </div>
+
+  <!-- Status card -->
+  <div class="status-card">
+    <div><span class="sl-dot" id="sl-dot"></span><span class="st-text" id="st-text">No active request</span></div>
+    <div class="st-sub" id="st-sub">Select highway and stop above, then press the button</div>
+    <div class="wait-timer" id="wait-timer">⏱ Waiting: <span id="wait-mins">0</span> min</div>
+    <button class="contact-admin-btn" id="contact-admin-btn" onclick="contactAdmin()">📞 Contact Admin — Bus not arrived in 15 min</button>
+    <div style="display:flex;gap:.5rem;justify-content:center;margin-top:.65rem;">
+      <button class="btn-ghost" id="cancelBtn" onclick="cancelSignal()" style="display:none;font-size:.73rem;">Cancel request</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════ PAGE 2 — DRIVER ════════ -->
+<div class="page" id="page-driver">
+  <div style="margin-bottom:.9rem;">
+    <h2 style="font-size:1.3rem;color:var(--white);">Driver Dashboard</h2>
+  </div>
+
+  <div class="driver-hw-selector">
+    <div style="display:flex;align-items:center;gap:.6rem;flex:1;min-width:200px;">
+      <label>Highway:</label>
+      <select class="hw-select" id="d-highway" onchange="onDriverHwChange()">
+        <option value="">— Select your route —</option>
+      </select>
+    </div>
+    <div class="driver-id-row">
+      <label>Bus No:</label>
+      <input class="inp" id="d-busno" placeholder="e.g. TN-01 AB 1234" style="max-width:160px;">
+    </div>
+  </div>
+
+  <div class="alert-banner" id="driverAlert">
+    <div class="alert-dot"></div>
+    <div class="alert-text">Passenger waiting at <strong id="alertStopName">—</strong> — divert to service road now</div>
+  </div>
+
+  <div class="road-view">
+    <div class="section-lbl">Live highway view</div>
+    <div class="highway-strip">
+      <div class="hw-dash"></div>
+      <div class="bus-mov">🚌</div>
+    </div>
+    <div style="font-size:.65rem;color:var(--muted);text-align:center;">🟢 Green = divert to service road &nbsp;|&nbsp; 🔴 Red = stay on highway</div>
+  </div>
+
+  <div class="section-lbl">Stops on selected route</div>
+  <div class="stops-grid" id="driverStops">
+    <div style="color:var(--muted);font-size:.8rem;padding:1rem;">Select a highway above to see stops</div>
+  </div>
+</div>
+
+<!-- ════════ PAGE 3 — ADMIN ════════ -->
+<div class="page" id="page-admin">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem;">
+    <div>
+      <h2 style="font-size:1.3rem;color:var(--white);">Admin Dashboard</h2>
+      <div style="font-size:.72rem;color:var(--muted);margin-top:2px;">All routes — real-time overview</div>
+    </div>
+  </div>
+
+  <div class="metrics-row">
+    <div class="mc"><div class="v" style="color:var(--teal)" id="m-total">0</div><div class="l">Total requests</div></div>
+    <div class="mc"><div class="v" style="color:var(--green)" id="m-active">0</div><div class="l">Active signals</div></div>
+    <div class="mc"><div class="v" style="color:var(--amber)" id="m-pickups">0</div><div class="l">Pickups done</div></div>
+    <div class="mc"><div class="v" style="color:var(--white)" id="m-buses">0</div><div class="l">Active buses</div></div>
+  </div>
+
+  <!-- Passenger wait alerts (15+ min) -->
+  <div class="wait-panel" id="wait-panel">
+    <div class="wait-panel-head"><div class="wp-blink"></div><h4>Passengers waiting 15+ min — action needed</h4></div>
+    <div id="wait-panel-body"></div>
+  </div>
+
+  <!-- All routes table -->
+  <div class="section-lbl">All highway routes & bus assignments</div>
+  <div class="card card-p" style="margin-bottom:1rem;overflow-x:auto;">
+    <table class="route-table" id="route-table">
+      <thead>
+        <tr>
+          <th>Highway</th>
+          <th>Stop</th>
+          <th>Signal</th>
+          <th>Bus No</th>
+          <th>ETA</th>
+          <th>Waiting</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="route-tbody"></tbody>
+    </table>
+  </div>
+
+  <!-- Map -->
+  <div class="section-lbl">Route map</div>
+  <div class="map-wrap">
+    <svg id="mapSvg" viewBox="0 0 600 200" preserveAspectRatio="xMidYMid meet">
+      <rect x="0" y="110" width="600" height="35" fill="#0c1b2e"/>
+      <line x1="0" y1="127" x2="600" y2="127" stroke="#f59e0b" stroke-width="2" stroke-dasharray="20 20" opacity=".3"/>
+      <text x="6" y="122" font-size="8" fill="#4a6a88" font-family="DM Sans" letter-spacing="1">HIGHWAY</text>
+      <rect x="0" y="68" width="600" height="20" fill="#0d1a2e"/>
+      <text x="6" y="62" font-size="8" fill="#4a6a88" font-family="DM Sans" letter-spacing="1">SERVICE ROAD</text>
+      <line x1="100" y1="68" x2="100" y2="110" stroke="#1e3050" stroke-width="1.5" stroke-dasharray="3 3"/>
+      <line x1="220" y1="68" x2="220" y2="110" stroke="#1e3050" stroke-width="1.5" stroke-dasharray="3 3"/>
+      <line x1="360" y1="68" x2="360" y2="110" stroke="#1e3050" stroke-width="1.5" stroke-dasharray="3 3"/>
+      <line x1="490" y1="68" x2="490" y2="110" stroke="#1e3050" stroke-width="1.5" stroke-dasharray="3 3"/>
+      <rect x="98" y="38" width="4" height="30" fill="#1e3050" rx="1"/>
+      <rect x="218" y="38" width="4" height="30" fill="#1e3050" rx="1"/>
+      <rect x="358" y="38" width="4" height="30" fill="#1e3050" rx="1"/>
+      <rect x="488" y="38" width="4" height="30" fill="#1e3050" rx="1"/>
+      <circle id="ms0" cx="100" cy="30" r="9" fill="#3d0f0f"/>
+      <circle id="ms1" cx="220" cy="30" r="9" fill="#3d0f0f"/>
+      <circle id="ms2" cx="360" cy="30" r="9" fill="#3d0f0f"/>
+      <circle id="ms3" cx="490" cy="30" r="9" fill="#3d0f0f"/>
+      <text x="100" y="18" font-size="7" fill="#4a6a88" font-family="DM Sans" text-anchor="middle" id="ml0">Stop 1</text>
+      <text x="220" y="18" font-size="7" fill="#4a6a88" font-family="DM Sans" text-anchor="middle" id="ml1">Stop 2</text>
+      <text x="360" y="18" font-size="7" fill="#4a6a88" font-family="DM Sans" text-anchor="middle" id="ml2">Stop 3</text>
+      <text x="490" y="18" font-size="7" fill="#4a6a88" font-family="DM Sans" text-anchor="middle" id="ml3">Stop 4</text>
+      <text id="mapBus" x="-30" y="135" font-size="18">🚌</text>
+    </svg>
+  </div>
+
+  <!-- Activity log -->
+  <div class="section-lbl">Activity log</div>
+  <div class="log-wrap">
+    <div class="log-head">
+      <span>Recent events</span>
+      <button class="btn-ghost" style="font-size:.65rem;padding:.25rem .6rem;" onclick="clearLog()">Clear</button>
+    </div>
+    <div id="logBody">
+      <div class="log-row"><div class="ld skip"></div><div class="log-stop">—</div><div class="log-ev">No events yet.</div><div class="log-t"></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── HIGHWAY / STOP DATA ──
+const HIGHWAYS = [
+  {
+    id:'NH48', name:'NH-48 — Chennai to Bangalore',
+    stops:[
+      {id:0,name:'Kamaraj Nagar',  dist:'1.2 km off HW'},
+      {id:1,name:'Anna Nagar',     dist:'0.9 km off HW'},
+      {id:2,name:'Saidapet',       dist:'1.5 km off HW'},
+      {id:3,name:'Guindy',         dist:'1.1 km off HW'},
+    ]
+  },
+  {
+    id:'NH32', name:'NH-32 — Chennai to Kolkata',
+    stops:[
+      {id:0,name:'Tambaram',   dist:'1.0 km off HW'},
+      {id:1,name:'Vandalur',   dist:'1.3 km off HW'},
+      {id:2,name:'Chengalpattu',dist:'0.8 km off HW'},
+      {id:3,name:'Villupuram', dist:'1.4 km off HW'},
+    ]
+  },
+  {
+    id:'NH44', name:'NH-44 — Chennai to Kanyakumari',
+    stops:[
+      {id:0,name:'Madurai North', dist:'1.1 km off HW'},
+      {id:1,name:'Dindigul',      dist:'0.9 km off HW'},
+      {id:2,name:'Coimbatore E',  dist:'1.6 km off HW'},
+      {id:3,name:'Pollachi',      dist:'1.2 km off HW'},
+    ]
+  },
+];
+
+// ── STATE ──
+// signals[hwId][stopIdx] = { active, requestTime, passengerContacted }
+let signals = {};
+HIGHWAYS.forEach(hw => {
+  signals[hw.id] = hw.stops.map(() => ({ active:false, requestTime:null, contacted:false }));
+});
+
+// buses registered by drivers: { hwId, busNo }
+let buses = [];
+
+let stats = { total:0, active:0, pickups:0 };
+let logEntries = [];
+
+// passenger local state
+let pHw = null, pStop = -1, pActive = false;
+let waitInterval = null, waitSeconds = 0;
+let contactAdminFlag = false;
+
+// BroadcastChannel
+const bc = new BroadcastChannel('busSignalV2');
+bc.onmessage = (e) => {
+  const d = e.data;
+  if (d.type === 'state') {
+    signals = d.signals;
+    buses = d.buses;
+    stats = d.stats;
+    logEntries = d.logEntries;
+    renderAll();
+  }
+};
+function broadcast() {
+  bc.postMessage({ type:'state', signals, buses, stats, logEntries });
+}
+
+// ── INIT ──
+function init() {
+  populateHighwaySelects();
+  renderAll();
+  animateMapBus();
+}
+
+function populateHighwaySelects() {
+  ['p-highway','d-highway'].forEach(id => {
+    const sel = document.getElementById(id);
+    sel.innerHTML = '<option value="">— Select highway —</option>';
+    HIGHWAYS.forEach(hw => {
+      sel.innerHTML += `<option value="${hw.id}">${hw.name}</option>`;
+    });
+  });
+}
+
+// ── PAGE NAV ──
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  if(btn) btn.classList.add('active');
+  renderAll();
+}
+
+// ── PASSENGER HIGHWAY CHANGE ──
+function onPassengerHwChange() {
+  if (pActive) return;
+  pHw = document.getElementById('p-highway').value || null;
+  pStop = -1;
+  renderPassengerStops();
+}
+
+function renderPassengerStops() {
+  const container = document.getElementById('p-stops');
+  if (!pHw) { container.innerHTML = '<span style="font-size:.72rem;color:var(--muted);">Select a highway first</span>'; return; }
+  const hw = HIGHWAYS.find(h => h.id === pHw);
+  container.innerHTML = hw.stops.map((s,i) =>
+    `<div class="stop-pill${i===pStop?' sel':''}" onclick="selectStop(${i})">${s.name}</div>`
+  ).join('');
+}
+
+function selectStop(idx) {
+  if (pActive) return;
+  pStop = idx;
+  renderPassengerStops();
+  const hw = HIGHWAYS.find(h => h.id === pHw);
+  document.getElementById('st-sub').textContent = hw.stops[idx].name + ' · ' + hw.name.split('—')[0].trim();
+}
+
+// ── SIGNAL TOGGLE ──
+function toggleSignal() {
+  if (!pHw) { showToast('⚠️ Please select a highway first.','warn'); return; }
+  if (pStop < 0) { showToast('⚠️ Please select a stop.','warn'); return; }
+  if (pActive) { cancelSignal(); return; }
+  activateSignal();
+}
+
+function activateSignal() {
+  pActive = true;
+  signals[pHw][pStop].active = true;
+  signals[pHw][pStop].requestTime = Date.now();
+  signals[pHw][pStop].contacted = false;
+  stats.total++;
+  stats.active = countActive();
+
+  const hw = HIGHWAYS.find(h => h.id === pHw);
+  addLog('request', hw.stops[pStop].name, hw.name.split('—')[0].trim(), 'Passenger requested pickup');
+
+  document.getElementById('sigBtn').classList.add('active-s');
+  document.getElementById('sbi').textContent = '🟢';
+  document.getElementById('sbl').textContent = 'SIGNAL SENT!';
+  document.getElementById('sl-dot').className = 'sl-dot on';
+  document.getElementById('st-text').textContent = 'Signal active — bus notified';
+  document.getElementById('cancelBtn').style.display = 'inline-block';
+
+  // start wait timer
+  waitSeconds = 0;
+  document.getElementById('wait-timer').className = 'wait-timer show';
+  waitInterval = setInterval(() => {
+    waitSeconds++;
+    const mins = Math.floor(waitSeconds/60);
+    document.getElementById('wait-mins').textContent = mins;
+    // show contact admin after 15 min
+    if (waitSeconds >= 900 && !contactAdminFlag) {
+      contactAdminFlag = true;
+      document.getElementById('contact-admin-btn').className = 'contact-admin-btn show';
+    }
+  }, 1000);
+
+  showToast('✅ Signal sent! Driver will divert to your stop.');
+  renderAll();
+  broadcast();
+}
+
+function cancelSignal() {
+  if (!pHw || pStop < 0) return;
+  signals[pHw][pStop].active = false;
+  signals[pHw][pStop].requestTime = null;
+  pActive = false;
+  clearInterval(waitInterval);
+  contactAdminFlag = false;
+  stats.active = countActive();
+  const hw = HIGHWAYS.find(h => h.id === pHw);
+  addLog('skip', hw.stops[pStop].name, hw.name.split('—')[0].trim(), 'Request cancelled by passenger');
+  resetPassengerUI();
+  showToast('Request cancelled.');
+  renderAll();
+  broadcast();
+}
+
+function contactAdmin() {
+  if (!pHw || pStop < 0) return;
+  signals[pHw][pStop].contacted = true;
+  const hw = HIGHWAYS.find(h => h.id === pHw);
+  const mins = Math.floor(waitSeconds/60);
+  addLog('contact', hw.stops[pStop].name, hw.name.split('—')[0].trim(), `Passenger contacted admin — waiting ${mins} min`);
+  showToast('📞 Admin notified! They will check which bus arrives first.','warn');
+  renderAll();
+  broadcast();
+}
+
+function resetPassengerUI() {
+  document.getElementById('sigBtn').classList.remove('active-s');
+  document.getElementById('sbi').textContent = '🔴';
+  document.getElementById('sbl').textContent = 'TAP TO REQUEST';
+  document.getElementById('sl-dot').className = 'sl-dot';
+  document.getElementById('st-text').textContent = 'No active request';
+  document.getElementById('st-sub').textContent = 'Select highway and stop above, then press the button';
+  document.getElementById('cancelBtn').style.display = 'none';
+  document.getElementById('wait-timer').className = 'wait-timer';
+  document.getElementById('contact-admin-btn').className = 'contact-admin-btn';
+  clearInterval(waitInterval);
+  waitSeconds = 0;
+  contactAdminFlag = false;
+}
+
+// ── DRIVER ──
+function onDriverHwChange() {
+  const hwId = document.getElementById('d-highway').value;
+  const busNo = document.getElementById('d-busno').value.trim() || 'Unknown';
+  if (hwId) {
+    // register bus
+    const existing = buses.find(b => b.busNo === busNo);
+    if (!existing && busNo !== 'Unknown') {
+      buses = buses.filter(b => b.hwId !== hwId || b.busNo !== busNo);
+      buses.push({ hwId, busNo });
+      stats.activeBuses = buses.length;
+    }
+  }
+  renderDriverStops();
+}
+
+function markPickup(hwId, stopIdx) {
+  signals[hwId][stopIdx].active = false;
+  signals[hwId][stopIdx].requestTime = null;
+  signals[hwId][stopIdx].contacted = false;
+  if (pHw === hwId && pStop === stopIdx && pActive) {
+    pActive = false;
+    resetPassengerUI();
+  }
+  stats.active = countActive();
+  stats.pickups++;
+  const hw = HIGHWAYS.find(h => h.id === hwId);
+  addLog('pickup', hw.stops[stopIdx].name, hw.name.split('—')[0].trim(), 'Bus arrived — passenger picked up ✓');
+  showToast('🚌 Pickup confirmed!');
+  renderAll();
+  broadcast();
+}
+
+// ── ADMIN: find best bus for passenger ──
+function findBestBus(hwId) {
+  const hwBuses = buses.filter(b => b.hwId === hwId);
+  if (hwBuses.length === 0) return 'No bus registered';
+  // For demo: first registered bus is "closest"
+  return hwBuses[0].busNo + ' (ETA ~3 min)';
+}
+
+function adminDispatch(hwId, stopIdx) {
+  const hw = HIGHWAYS.find(h => h.id === hwId);
+  const best = findBestBus(hwId);
+  addLog('contact', hw.stops[stopIdx].name, hw.name.split('—')[0].trim(), `Admin dispatched: ${best}`);
+  showToast(`🚌 Dispatched ${best} to ${hw.stops[stopIdx].name}`);
+  renderAll();
+  broadcast();
+}
+
+// ── RENDER ALL ──
+function renderAll() {
+  renderDriverStops();
+  renderAdminTable();
+  renderMap();
+  renderLog();
+  renderMetrics();
+  renderWaitPanel();
+}
+
+function renderDriverStops() {
+  const hwId = document.getElementById('d-highway').value;
+  const container = document.getElementById('driverStops');
+  const alert = document.getElementById('driverAlert');
+
+  if (!hwId) {
+    container.innerHTML = '<div style="color:var(--muted);font-size:.8rem;padding:.5rem;">Select a highway above</div>';
+    alert.className = 'alert-banner';
+    return;
+  }
+
+  const hw = HIGHWAYS.find(h => h.id === hwId);
+  const waiting = hw.stops.filter((_,i) => signals[hwId][i].active);
+
+  if (waiting.length > 0) {
+    alert.className = 'alert-banner show';
+    document.getElementById('alertStopName').textContent = waiting[0].name;
+  } else {
+    alert.className = 'alert-banner';
+  }
+
+  container.innerHTML = hw.stops.map((stop, i) => {
+    const w = signals[hwId][i].active;
+    return `<div class="stop-card${w?' waiting':''}">
+      <div class="sc-top">
+        <div><div class="sc-name">${stop.name}</div><div class="sc-dist">${stop.dist}</div></div>
+        <div class="sc-light ${w?'green':'red'}">${w?'🟢':'🔴'}</div>
+      </div>
+      <div style="margin-top:.3rem;">${w
+        ? `<span class="tag-green" style="font-size:.65rem;">⚡ PASSENGER WAITING</span>`
+        : `<span class="tag-red" style="font-size:.65rem;">✓ Clear — bypass</span>`
+      }</div>
+      ${w ? `<button onclick="markPickup('${hwId}',${i})" style="margin-top:.6rem;width:100%;padding:.38rem;border-radius:7px;border:1px solid var(--green);background:rgba(34,197,94,.1);color:var(--green);font-size:.72rem;cursor:pointer;">✓ Mark Picked Up → Reset to 🔴</button>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function renderAdminTable() {
+  const tbody = document.getElementById('route-tbody');
+  let rows = '';
+  HIGHWAYS.forEach(hw => {
+    hw.stops.forEach((stop, i) => {
+      const sig = signals[hw.id][i];
+      const w = sig.active;
+      const waitMins = sig.requestTime ? Math.floor((Date.now()-sig.requestTime)/60000) : 0;
+      const hwBuses = buses.filter(b => b.hwId === hw.id);
+      const busNos = hwBuses.map(b => b.busNo).join(', ') || '<span style="color:var(--muted);font-size:.7rem;">none</span>';
+      const eta = hwBuses.length > 0 ? '~'+(3+i)+'min' : '—';
+
+      rows += `<tr class="${w?'hl-row':''}">
+        <td style="color:var(--teal);font-size:.72rem;">${hw.name.split('—')[0].trim()}</td>
+        <td style="color:var(--white);font-weight:500;">${stop.name}</td>
+        <td>${w
+          ? `<span class="tag-green">🟢 WAITING</span>`
+          : `<span class="tag-red">🔴 Clear</span>`
+        }</td>
+        <td style="font-size:.72rem;color:var(--text);">${busNos}</td>
+        <td style="font-size:.72rem;color:${w?'var(--teal)':'var(--muted)'};">${w?eta:'—'}</td>
+        <td style="font-size:.72rem;color:${waitMins>0?'var(--orange)':'var(--muted)'};">${w?waitMins+' min':'—'}</td>
+        <td>${w
+          ? `<button onclick="markPickup('${hw.id}',${i})" style="padding:.28rem .6rem;border-radius:6px;border:1px solid var(--green);background:rgba(34,197,94,.08);color:var(--green);font-size:.65rem;cursor:pointer;">Picked Up 🔴</button>`
+          : `<span style="color:var(--muted);font-size:.68rem;">—</span>`
+        }</td>
+      </tr>`;
+    });
+  });
+  tbody.innerHTML = rows;
+}
+
+function renderWaitPanel() {
+  const panel = document.getElementById('wait-panel');
+  const body = document.getElementById('wait-panel-body');
+  let items = [];
+
+  HIGHWAYS.forEach(hw => {
+    hw.stops.forEach((stop, i) => {
+      const sig = signals[hw.id][i];
+      if (sig.active && sig.requestTime) {
+        const mins = Math.floor((Date.now()-sig.requestTime)/60000);
+        if (mins >= 15 || sig.contacted) {
+          items.push({ hwId: hw.id, hwName: hw.name.split('—')[0].trim(), stop: stop.name, idx: i, mins, contacted: sig.contacted });
+        }
+      }
+    });
+  });
+
+  if (items.length === 0) { panel.className = 'wait-panel'; return; }
+  panel.className = 'wait-panel show';
+
+  body.innerHTML = items.map(it => {
+    const best = findBestBus(it.hwId);
+    return `<div class="wp-row">
+      <div class="wp-info">
+        <div class="wp-name">🧍 ${it.stop}</div>
+        <div class="wp-hw">${it.hwName}</div>
+        <div class="wp-time">⏱ Waiting ${it.mins} min${it.contacted?' · 📞 contacted admin':''}</div>
+      </div>
+      <div class="wp-actions">
+        <div class="wp-best">${best}</div>
+        <button onclick="adminDispatch('${it.hwId}',${it.idx})" class="btn-primary" style="font-size:.65rem;padding:.3rem .65rem;">Dispatch</button>
+        <button onclick="markPickup('${it.hwId}',${it.idx})" class="btn-ghost" style="font-size:.65rem;padding:.28rem .6rem;">Done 🔴</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderMap() {
+  // Use first highway's signals for map (NH48)
+  const hw = HIGHWAYS[0];
+  const labels = hw.stops.map(s => s.name.split(' ')[0]);
+  const mapIds = ['ms0','ms1','ms2','ms3'];
+  const mlIds  = ['ml0','ml1','ml2','ml3'];
+  hw.stops.forEach((_,i) => {
+    const el = document.getElementById(mapIds[i]);
+    const lbl = document.getElementById(mlIds[i]);
+    if (el) el.setAttribute('fill', signals[hw.id][i].active ? '#22c55e' : '#3d0f0f');
+    if (lbl) lbl.textContent = labels[i];
+  });
+}
+
+function renderMetrics() {
+  stats.active = countActive();
+  document.getElementById('m-total').textContent = stats.total;
+  document.getElementById('m-active').textContent = stats.active;
+  document.getElementById('m-pickups').textContent = stats.pickups;
+  document.getElementById('m-buses').textContent = buses.length;
+}
+
+function countActive() {
+  let n = 0;
+  HIGHWAYS.forEach(hw => { signals[hw.id].forEach(s => { if(s.active) n++; }); });
+  return n;
+}
+
+// ── LOG ──
+function addLog(type, stop, hw, event) {
+  const now = new Date();
+  const t = now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')+':'+now.getSeconds().toString().padStart(2,'0');
+  logEntries.unshift({ type, stop, hw, event, t });
+  if (logEntries.length > 30) logEntries.pop();
+  renderLog();
+}
+
+function renderLog() {
+  const body = document.getElementById('logBody');
+  if (!logEntries.length) {
+    body.innerHTML = `<div class="log-row"><div class="ld skip"></div><div class="log-stop">—</div><div class="log-ev">No events yet.</div><div class="log-t"></div></div>`;
+    return;
+  }
+  body.innerHTML = logEntries.map(e =>
+    `<div class="log-row">
+      <div class="ld ${e.type}"></div>
+      <div class="log-stop">${e.stop}</div>
+      <div class="log-ev">${e.hw} · ${e.event}</div>
+      <div class="log-t">${e.t}</div>
+    </div>`
+  ).join('');
+}
+
+function clearLog() { logEntries = []; renderLog(); broadcast(); }
+
+// ── TOAST ──
+function showToast(msg, type='') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (type?' '+type:'');
+  setTimeout(() => t.className='toast', 3500);
+}
+
+// ── MAP BUS ANIMATION ──
+function animateMapBus() {
+  const bus = document.getElementById('mapBus');
+  let x = -30;
+  setInterval(() => { x += 1.2; if(x>630) x=-30; bus.setAttribute('x',x); }, 30);
+}
+
+init();
+</script>
+</body>
+</html>
